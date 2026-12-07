@@ -18,6 +18,7 @@ DAW-оболочка на PySide6, супер-режим «Франкенште�
 
 Развитие версии 1.x — архив: [ximik777-coder/suno_local](https://github.com/ximik777-coder/suno_local).
 Полная история изменений — [CHANGELOG.md](CHANGELOG.md). Идеи развития — [docs/ROADMAP.md](docs/ROADMAP.md).
+Архитектурный документ «Супер-Франкенштейн» (ресурсы, seamless-сшивка, план Этапа 26) — [docs/frankenstein-architecture-v2.pdf](docs/frankenstein-architecture-v2.pdf).
 
 ---
 
