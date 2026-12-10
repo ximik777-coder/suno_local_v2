@@ -920,6 +920,14 @@ class MainWindow(QMainWindow):
         super().closeEvent(ev)
 
     # ---------- data ----------
+    @staticmethod
+    def _set_if_changed(lab, txt):
+        """QLabel.setText with an identical string still schedules a repaint;
+        the 1 s UI tick used to re-paint the status strip every second and
+        made the whole window shimmer. Guard it."""
+        if lab.text() != txt:
+            lab.setText(txt)
+
     def _breather_suffix(self):
         bi = getattr(self, "_breather_info", None)
         if not bi:
@@ -973,11 +981,11 @@ class MainWindow(QMainWindow):
         live = [j for j in self.jobs if not (j.get("dead") or j.get("failed_at"))]
         if not live:
             self.pbar.hide()
-            self.job_lab.setText("")
+            self._set_if_changed(self.job_lab, "")
             return
         j = live[0]
         stage = str(j.get("stage") or "")
-        self.job_lab.setText(f"{j.get('title', '')}: {stage}")
+        self._set_if_changed(self.job_lab, f"{j.get('title', '')}: {stage}")
         pct = job_progress(stage)
         if pct is None:
             self.pbar.setRange(0, 0)
@@ -991,8 +999,10 @@ class MainWindow(QMainWindow):
         d = self._poll.snapshot()
         tracks, jobs = d.get("tracks"), d.get("jobs")
         if tracks is None:
-            self.dot.setStyleSheet("color:#d94854;")
-            self.stat.setText("Бэкенд не отвечает — запусти start_suno.bat")
+            if getattr(self, "_dot_green", False):
+                self.dot.setStyleSheet("color:#d94854;")
+                self._dot_green = False
+            self._set_if_changed(self.stat, "Бэкенд не отвечает — запусти start_suno.bat")
             self.pbar.hide()
             self.job_lab.setText("")
             return
@@ -1000,16 +1010,20 @@ class MainWindow(QMainWindow):
         yue = eng[0] if eng else {}
         yue_healthy = bool(yue.get("healthy"))
         if any(j.get("yue_ok") for j in jobs) or yue_healthy:
-            self.dot.setStyleSheet("color:#34b37a;")
-            self.stat.setText("Онлайн" + self._breather_suffix())
+            if getattr(self, "_dot_green", False) is not True:
+                self.dot.setStyleSheet("color:#34b37a;")
+                self._dot_green = True
+            self._set_if_changed(self.stat, "Онлайн" + self._breather_suffix())
         else:
-            self.dot.setStyleSheet("color:#eab308;")
+            if getattr(self, "_dot_green", False):
+                self.dot.setStyleSheet("color:#eab308;")
+                self._dot_green = False
             if yue.get("alive"):
-                self.stat.setText("Движок 8087 просыпается: грузит модель (1–3 мин) — смотри консоль лаунчера")
+                self._set_if_changed(self.stat, "Движок 8087 просыпается: грузит модель (1–3 мин) — смотри консоль лаунчера")
             elif yue.get("pid"):
-                self.stat.setText("Движок 8087 упал — перезапусти start_suno.bat; причина в logs/yue2_cuda_engine.log")
+                self._set_if_changed(self.stat, "Движок 8087 упал — перезапусти start_suno.bat; причина в logs/yue2_cuda_engine.log")
             else:
-                self.stat.setText("Студия работает, движок 8087 не запущен — запусти start_suno.bat")
+                self._set_if_changed(self.stat, "Студия работает, движок 8087 не запущен — запусти start_suno.bat")
         self.jobs = jobs
         self._update_job_bar()
         sig = tuple((j.get("id"), j.get("title"), j.get("stage")) for j in jobs)
@@ -1068,7 +1082,7 @@ class MainWindow(QMainWindow):
             parts.append(f"GPU {d['gpu']}%")
         if d.get("vram"):
             parts.append(f"VRAM {d['vram']['used_gb']}/{d['vram']['total_gb']}G")
-        self.hw.setText(" • ".join(parts))
+        self._set_if_changed(self.hw, " • ".join(parts))
 
     # ---------- actions ----------
     def submit(self):

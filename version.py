@@ -5,4 +5,4 @@ version of the process that already owns port 8088, so a stale studio
 from an old install can never silently serve requests with outdated code.
 """
 
-STUDIO_VERSION = "2.1.0-dev.28.8"
+STUDIO_VERSION = "2.1.0-dev.28.9"

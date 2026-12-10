@@ -35,8 +35,23 @@ class SectionTimelineWidget(QWidget):
         self.setToolTip("Клик = перемотка • двойной клик = слушать кусок • "
                         "правый клик = меню куска • Ctrl+колесо = зум")
         self._refresh = QTimer(self)
-        self._refresh.timeout.connect(self.update)
+        self._refresh.timeout.connect(self._tick_repaint)
+        self._last_paint_key = None
         self._refresh.start(33)  # ~30 FPS playhead repaint (was 60)
+
+    def _tick_repaint(self):
+        """Repaint only when something visible changed.
+
+        While the track plays, `position` advances and the playhead needs its
+        ~30 FPS repaint. When the window is idle (paused, empty timeline) the
+        key stays identical and the widget stops repainting entirely - this
+        used to burn CPU 30 times per second even on an idle DAW tab.
+        """
+        key = (round(self.position, 3), round(self.scroll_px, 1),
+               round(self.zoom, 3), len(self.chunks), self.width(), self.height())
+        if key != self._last_paint_key:
+            self._last_paint_key = key
+            self.update()
 
 
     def set_chunks(self, chunks, bpm=None):
@@ -174,6 +189,7 @@ class SectionTimelineWidget(QWidget):
         super().hideEvent(ev)
 
     def showEvent(self, ev):
+        self._last_paint_key = None  # repaint once after re-show
         self._refresh.start(33)
         super().showEvent(ev)
 
