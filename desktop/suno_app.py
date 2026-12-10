@@ -13,6 +13,7 @@ import concurrent.futures as cf
 import os
 import subprocess
 import sys
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -977,6 +978,34 @@ class MainWindow(QMainWindow):
         self.refresh()
         self.sysload()
 
+    @staticmethod
+    def _fmt_mmss(sec):
+        """Compact M:SS for the job timer (60:00+ still fits the label)."""
+        sec = max(0, int(sec))
+        return f"{sec // 60}:{sec % 60:02d}"
+
+    @classmethod
+    def _job_timing(cls, j, now=None):
+        """'⏱ прошло M:SS · осталось ~M:SS' for a job dict, '' without started.
+
+        ETA = elapsed / pct * (100 - pct): linear extrapolation of the stage
+        counter ('Кусок 3/8'), honest enough for a 5–20 min run.
+        """
+        started = j.get("started")
+        if not started:
+            return ""
+        now = time.time() if now is None else now
+        try:
+            elapsed = max(0.0, float(now) - float(started))
+        except (TypeError, ValueError):
+            return ""
+        parts = [f"⏱ прошло {cls._fmt_mmss(elapsed)}"]
+        pct = job_progress(str(j.get("stage") or ""))
+        if pct and 0 < pct < 100:
+            eta = elapsed * (100.0 - pct) / pct
+            parts.append(f"осталось ~{cls._fmt_mmss(eta)}")
+        return " · ".join(parts)
+
     def _update_job_bar(self):
         live = [j for j in self.jobs if not (j.get("dead") or j.get("failed_at"))]
         if not live:
@@ -985,7 +1014,9 @@ class MainWindow(QMainWindow):
             return
         j = live[0]
         stage = str(j.get("stage") or "")
-        self._set_if_changed(self.job_lab, f"{j.get('title', '')}: {stage}")
+        timing = self._job_timing(j)
+        self._set_if_changed(self.job_lab,
+                             f"{j.get('title', '')}: {stage}" + (f" · {timing}" if timing else ""))
         pct = job_progress(stage)
         if pct is None:
             self.pbar.setRange(0, 0)
