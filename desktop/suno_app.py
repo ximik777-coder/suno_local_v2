@@ -24,7 +24,7 @@ from widgets import (GpuDashboard, MixerPanel, SpectrumView,
                      TrackDelegate, EQCurve)  # noqa: E402
 from widgets_kenny import SectionTimelineWidget  # noqa: E402
 from planner import parse_bpm, section_duration  # noqa: E402
-from PySide6.QtCore import Qt, QSettings, QTimer, QUrl  # noqa: E402
+from PySide6.QtCore import Qt, QEvent, QObject, QSettings, QTimer, QUrl  # noqa: E402
 from PySide6.QtGui import QColor, QFont, QKeySequence, QShortcut  # noqa: E402
 from PySide6.QtWidgets import (  # noqa: E402
     QApplication, QCheckBox, QComboBox, QDialog, QFileDialog, QGridLayout,
@@ -675,6 +675,39 @@ class _KennyTimeline(SectionTimelineWidget):
         self.set_chunks(chunks, bpm=(tl or {}).get("bpm"))
 
 
+# --- Этап 28.12 (vibe): окно всегда внутри рабочей области + сохранение геометрии ---
+class _VibeWindowWatch(QObject):
+    """Event filter окна: после Minimize/Restore и Maximize/Normal клампит окно
+    в рабочую область монитора (панель задач, DPI-масштаб), при закрытии
+    сохраняет геометрию в QSettings — раньше restoreGeometry читал значение,
+    которое никто не писал (дефект рефакторинга 21.5)."""
+
+    def eventFilter(self, obj, ev):
+        t = ev.type()
+        if t == QEvent.WindowStateChange and not obj.isMinimized():
+            QTimer.singleShot(0, lambda: _vibe_clamp(obj))
+        elif t == QEvent.Close:
+            try:
+                QSettings("SunoLocal", "Studio").setValue(
+                    "hub/geometry", obj.saveGeometry())
+            except Exception:
+                pass
+        return False
+
+
+def _vibe_clamp(w):
+    scr = w.screen() or QApplication.primaryScreen()
+    if scr is None:
+        return
+    avail = scr.availableGeometry()
+    w.resize(min(w.width(), avail.width()), min(w.height(), avail.height()))
+    if not avail.intersects(w.frameGeometry()):
+        w.move(avail.center() - w.rect().center())
+    else:
+        w.move(min(max(w.x(), avail.left()), avail.right() - w.width()),
+               min(max(w.y(), avail.top()), avail.bottom() - w.height()))
+
+
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
@@ -688,6 +721,9 @@ class MainWindow(QMainWindow):
         geom = st.value("hub/geometry")
         if geom is not None:
             self.restoreGeometry(geom)
+            _vibe_clamp(self)            # Этап 28.12: окно внутри монитора
+        self._vibe_watch = _VibeWindowWatch(self)
+        self.installEventFilter(self._vibe_watch)
 
         central = QWidget()
         self.setCentralWidget(central)
