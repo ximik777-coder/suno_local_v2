@@ -1,5 +1,19 @@
 # 📜 CHANGELOG — Suno Local Studio
 
+## [Не издано] — Этап 28.13 («ASTRA v2.1 + третий движок audio.cpp»)
+
+### Этап 28.13 — 🌌 ASTRA_FOURIER v2.1 (`astra_sonification.py`)
+- **Адаптивный порог яркости** (идея Level-5 ревью Google движка ASTRA_FOURIER): порог «звезда/космос» берётся из самого снимка — перцентиль (по умолчанию 70-й) максимумов колонок, env `ASTRA_PERCENTILE` или `--percentile`; клэмп [0.10, 0.90] от вырожденных кадров. Ручной `--threshold` по-прежнему перекрывает.
+- **Стерео-панорама по X** (equal-power cos/sin): левый край сцены = левый канал, правый = правый; реверб «вакуума» теперь стерео. `--mono` возвращает моно v2.
+- Совместимость с v2 сохранена: тональный округ A3..A4, тембры по цвету, корректный ABC (L:1/8, такты по 8 восьмых, Q-заголовок).
+
+### Этап 28.13 — 🔊 третий движок audio.cpp (опциональный, порт 8091)
+- Исследование: [0xShug0/audio.cpp](https://github.com/0xShug0/audio.cpp) — чистый C++ на ggml, CUDA/Vulkan, GGUF; семейства HeartMuLa (lyrics+tags→music, infinite_mode для длинных треков), MiniMax Music 3 (возврат MiniMax на C++), Stable Audio 3 small, MuLaCover (мелодия→кавер — пара с нашим ABC-планером).
+- `launcher.py`: `spec_audiocpp()` — required=False, exe-кандидаты `engine_win/audiocpp-server.exe` / `audiocpp_server.exe` (оверрайд `AUDIOCPP_EXE`); exe нет — движок тихо пропускается, ничего не ломается.
+- `studio.py`: движок виден в /api/engines и глушится через /api/engine/terminate как остальные.
+- Внимание: точные флаги `audiocpp-server` зависят от сборки — при расхождении правится только `spec_audiocpp()`.
+
+
 ## [Не издано] — Этап 28.12 («Окно на экране + голоса космоса»)
 
 ### Этап 28.12 — 🪟 геометрия окна

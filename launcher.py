@@ -51,6 +51,26 @@ def _find_yue_exe():
 YUE_EXE = _find_yue_exe()
 ACE_EXE = os.path.join(BASE, "acestep", "ace-server.exe")
 
+
+AUDIOCPP_EXE_CANDIDATES = ("audiocpp-server.exe", "audiocpp_server.exe")
+
+
+def _find_audiocpp_exe():
+    """audio.cpp (0xShug0): опциональный третий движок (HeartMuLa / MiniMax Music 3
+    / Stable Audio 3 / MuLaCover на ggml-CUDA). Флаги сервера зависят от сборки —
+    при расхождении правится тут, на остальной конвейер движок не влияет."""
+    env = os.environ.get("AUDIOCPP_EXE")
+    if env:
+        return env
+    for name in AUDIOCPP_EXE_CANDIDATES:
+        p = os.path.join(BASE, "engine_win", name)
+        if os.path.exists(p):
+            return p
+    return os.path.join(BASE, "engine_win", AUDIOCPP_EXE_CANDIDATES[0])
+
+
+AUDIOCPP_EXE = _find_audiocpp_exe()
+
 # CUDA runtime DLLs the engine needs next to yue-server.exe. The engine zip
 # does NOT ship them (STATUS_DLL_NOT_FOUND 0xC0000135 without any message).
 CUDA_DLLS = ["cudart64_12.dll", "cublas64_12.dll", "cublasLt64_12.dll"]
@@ -96,6 +116,13 @@ def spec_ace():
                                        "--host", "127.0.0.1", "--port", "8089"],
             "cwd": os.path.join(BASE, "acestep"), "exe": ACE_EXE,
             "models": [f"acestep/models/{n}" for n in ACE_MODELS]}
+
+
+def spec_audiocpp():
+    return {"name": "audio.cpp Engine", "port": 8091, "path": "/health",
+            "required": False, "cmd": [AUDIOCPP_EXE, "--host", "127.0.0.1",
+                                       "--port", "8091"],
+            "cwd": BASE, "exe": AUDIOCPP_EXE}
 
 
 def spec_studio():
@@ -675,7 +702,7 @@ def main(argv=None):
     ap.add_argument("--desktop", action="store_true",
                     help="run the native PySide6 window instead of the browser")
     a = ap.parse_args(argv)
-    specs = [spec_yue(), spec_ace(), spec_studio()]
+    specs = [spec_yue(), spec_ace(), spec_audiocpp(), spec_studio()]
     if a.check:
         return cmd_check(specs)
     if a.stop:

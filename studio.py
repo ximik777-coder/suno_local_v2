@@ -2344,6 +2344,7 @@ def _gpu_stats():
 async def api_engines():
     specs = (("YuE2 CUDA Engine", 8087, "/health"),
              ("ACE-Step Engine", 8089, "/health"),
+             ("audio.cpp Engine", 8091, "/health"),
              ("Studio", 8088, "/api/health"))
     engines = list()
     for name, port, path in specs:
@@ -2377,7 +2378,7 @@ async def api_engine_terminate(body: dict):
     if pid == os.getpid():
         raise HTTPException(status_code=400, detail="refusing to kill the studio itself")
     known = set()
-    for name in ("YuE2 CUDA Engine", "ACE-Step Engine", "Studio"):
+    for name in ("YuE2 CUDA Engine", "ACE-Step Engine", "audio.cpp Engine", "Studio"):
         p = _pidfile_pid(name)
         if p:
             known.add(p)
