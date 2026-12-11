@@ -28,6 +28,7 @@ import eq as _eq
 import keydetect as _keydetect
 import profiles as _profiles
 import songproject as _songproj
+import frozen_voice as _frozen_voice
 import repair as _repair
 import store as _store
 import engines as _engines
@@ -65,6 +66,14 @@ def _smart_vocal_score_on() -> bool:
     (experiment #7, log 40d642b4: f0 224 Hz, Dm scale followed note for note).
     '0' falls back to the SheetSage2 transcription of the minus."""
     return os.environ.get("SUPER_VOCAL_SCORE", "1") not in ("0", "false", "False")
+
+def _frozen_voice_on() -> bool:
+    """Frozen Voice auto (SUPER_FROZEN_VOICE, default on): the checkbox
+    '🎹 Замороженный голос' makes the studio build a singing ABC from the
+    lyrics (frozen_voice.build_abc) and run the custom-score/MIDI-first path
+    (proof: «Берегиня», d7431de547) - the lead instrument sings the text, the
+    neural vocal engine is spared its hardest job. '0' is the kill-switch."""
+    return os.environ.get("SUPER_FROZEN_VOICE", "1") not in ("0", "false", "False")
 
 def _super_chunk_abc() -> bool:
     """Per-chunk score anchor (SUPER_CHUNK_ABC, default on): transcribe each
@@ -1373,6 +1382,19 @@ async def _run_super_job(local_id, title, style, lyrics, body):
     sections = _split_long_sections(_split_sections(lyrics), style)
     ext_codes = (body.get("source_tokens") or "").strip()
     user_abc_plan = (body.get("abc") or "").strip()
+    if (body.get("frozen_voice") and _frozen_voice_on() and not user_abc_plan
+            and not ext_codes and lyrics and "[Instrumental]" not in lyrics):
+        fv_key = ((body.get("key") or "") or "Am").strip() or "Am"
+        try:
+            fv_bpm = int(max(60.0, min(180.0, _plan_bpm(style, ""))))
+            user_abc_plan = await asyncio.to_thread(
+                _frozen_voice.build_abc, lyrics, fv_key, fv_bpm, title)
+            print(f"[Super] Frozen Voice: ABC built "
+                  f"({len(user_abc_plan.splitlines())} lines, key={fv_key}, bpm={fv_bpm})")
+        except SystemExit as e:
+            print(f"[Super] Frozen Voice failed: {e} - continuing without score")
+        except Exception as e:
+            print(f"[Super] Frozen Voice failed: {e!r} - continuing without score")
     sec_durs = plan_durations(sections, style, abc=user_abc_plan)
     plan_bpm = _plan_bpm(style, user_abc_plan)
     print("[Planner] {:.0f} bpm, {} sections: {}".format(

@@ -204,7 +204,11 @@ class CreatePanel(QWidget):
         self.super_.setStyleSheet("color:#f59e0b;")
         self.hybrid = QCheckBox("🧿 Гибрид (минус от ACE-Step)")
         self.hybrid.setStyleSheet("color:#eab308;")
-        for w in (self.inst, self.smart, self.super_, self.hybrid):
+        self.frozen = QCheckBox("🎹 Замороженный голос (текст поёт инструмент)")
+        self.frozen.setToolTip("Frozen Voice: студия сама строит поющую ABC из текста и отдаёт её "
+                               "лид-инструменту (проверенный путь «Берегини»). Работает в Супер-режиме; "
+                               "kill-switch: SUPER_FROZEN_VOICE=0")
+        for w in (self.inst, self.smart, self.super_, self.hybrid, self.frozen):
             v.addWidget(w)
         lay.addWidget(g2)
         self._hybrid_updating = False
@@ -296,6 +300,7 @@ class CreatePanel(QWidget):
             "auto_duration": self.smart.isChecked(),
             "super_mode": self.super_.isChecked(),
             "ace_minus": self.hybrid.isChecked(),
+            "frozen_voice": self.frozen.isChecked(),
             "duration": 270,
             # Золотая нить: эталон студии зафиксирован
             "batch_size": "1",
